@@ -1,0 +1,59 @@
+# ComfyUI Enterprise - Production Configuration
+
+# Environment
+env: production
+debug: false
+
+# Server
+host: 0.0.0.0
+port: 8188
+workers: 4
+
+# Security
+# IMPORTANT: Set these via environment variables!
+# jwt_secret: ${COMFY_JWT_SECRET}
+jwt_access_token_expire_minutes: 15
+jwt_refresh_token_expire_days: 7
+
+# Rate Limiting
+rate_limit_enabled: true
+rate_limit_default: 60
+rate_limit_burst: 100
+
+# Database
+# database_url: postgresql://user:password@localhost:5432/comfyui
+database_pool_size: 20
+database_max_overflow: 40
+
+# Redis
+redis_enabled: true
+# redis_url: redis://localhost:6379/0
+redis_ttl: 3600
+
+# Observability
+log_level: INFO
+log_format: json
+log_file: /var/log/comfyui/app.log
+metrics_enabled: true
+tracing_enabled: true
+tracing_sample_rate: 0.1
+
+# CORS
+cors_enabled: true
+cors_origins:
+  - https://yourdomain.com
+
+# TLS/SSL
+tls_enabled: true
+# tls_keyfile: /path/to/key.pem
+# tls_certfile: /path/to/cert.pem
+
+# File Upload
+max_upload_size: 104857600  # 100MB
+
+# Multi-user
+multi_user: true
+
+# Performance
+cpu_only: false
+normalvram: true

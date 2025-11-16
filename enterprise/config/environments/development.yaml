@@ -1,0 +1,51 @@
+# ComfyUI Enterprise - Development Configuration
+
+# Environment
+env: development
+debug: true
+
+# Server
+host: 127.0.0.1
+port: 8188
+workers: 1
+
+# Security
+jwt_secret: development-secret-change-in-production
+jwt_access_token_expire_minutes: 30
+jwt_refresh_token_expire_days: 7
+
+# Rate Limiting
+rate_limit_enabled: true
+rate_limit_default: 100
+rate_limit_burst: 200
+
+# Database
+database_url: sqlite:///./comfyui-dev.db
+database_pool_size: 5
+
+# Redis (optional)
+redis_enabled: false
+# redis_url: redis://localhost:6379/0
+redis_ttl: 3600
+
+# Observability
+log_level: DEBUG
+log_format: json
+metrics_enabled: true
+tracing_enabled: false
+
+# CORS
+cors_enabled: true
+cors_origins:
+  - http://localhost:3000
+  - http://127.0.0.1:3000
+
+# File Upload
+max_upload_size: 104857600  # 100MB
+
+# Multi-user
+multi_user: false
+
+# Performance
+cpu_only: false
+normalvram: true
