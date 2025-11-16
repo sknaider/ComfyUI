@@ -1,0 +1,72 @@
+# Multi-stage build for ComfyUI Enterprise Edition
+FROM python:3.10-slim as base
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    git \
+    wget \
+    curl \
+    build-essential \
+    libgl1-mesa-glx \
+    libglib2.0-0 \
+    libsm6 \
+    libxext6 \
+    libxrender-dev \
+    libgomp1 \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Copy requirements
+COPY requirements.txt requirements-enterprise.txt ./
+
+# Install Python dependencies
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt && \
+    pip install --no-cache-dir -r requirements-enterprise.txt
+
+# Production stage
+FROM base as production
+
+# Copy application code
+COPY . .
+
+# Create necessary directories
+RUN mkdir -p \
+    models/checkpoints \
+    models/vae \
+    models/loras \
+    models/embeddings \
+    models/clip \
+    models/clip_vision \
+    models/controlnet \
+    models/upscale_models \
+    input \
+    output \
+    custom_nodes \
+    user
+
+# Set permissions
+RUN chmod +x main_enterprise.py
+
+# Environment variables
+ENV COMFY_ENV=production \
+    COMFY_HOST=0.0.0.0 \
+    COMFY_PORT=8188 \
+    PYTHONUNBUFFERED=1
+
+# Expose port
+EXPOSE 8188
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD curl -f http://localhost:8188/health || exit 1
+
+# Run as non-root user
+RUN useradd -m -u 1000 comfyui && \
+    chown -R comfyui:comfyui /app
+USER comfyui
+
+# Start application
+CMD ["python", "main_enterprise.py"]

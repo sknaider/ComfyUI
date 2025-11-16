@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: comfyui-config
+  namespace: comfyui-prod
+data:
+  # Application Settings
+  COMFY_ENV: "production"
+  COMFY_DEBUG: "false"
+  COMFY_HOST: "0.0.0.0"
+  COMFY_PORT: "8188"
+
+  # Logging
+  COMFY_LOG_LEVEL: "INFO"
+  COMFY_LOG_FORMAT: "json"
+
+  # Metrics & Monitoring
+  COMFY_METRICS_ENABLED: "true"
+  COMFY_METRICS_NAMESPACE: "comfyui"
+
+  # Rate Limiting
+  COMFY_RATE_LIMIT_ENABLED: "true"
+  COMFY_RATE_LIMIT_DEFAULT: "60"
+  COMFY_RATE_LIMIT_BURST: "100"
+
+  # Database
+  COMFY_DATABASE_POOL_SIZE: "20"
+  COMFY_DATABASE_MAX_OVERFLOW: "40"
+
+  # Redis
+  COMFY_REDIS_ENABLED: "true"
+  COMFY_REDIS_TTL: "3600"
+
+  # CORS
+  COMFY_CORS_ENABLED: "true"

@@ -1,0 +1,181 @@
+version: '3.8'
+
+services:
+  # ComfyUI Enterprise Application
+  comfyui:
+    build:
+      context: .
+      dockerfile: Dockerfile.enterprise
+      target: production
+    container_name: comfyui-enterprise
+    ports:
+      - "${COMFY_PORT:-8188}:8188"
+    environment:
+      # Application
+      - COMFY_ENV=${COMFY_ENV:-production}
+      - COMFY_DEBUG=${COMFY_DEBUG:-false}
+      - COMFY_HOST=0.0.0.0
+      - COMFY_PORT=8188
+
+      # Security
+      - COMFY_JWT_SECRET=${COMFY_JWT_SECRET}
+      - COMFY_MASTER_KEY=${COMFY_MASTER_KEY}
+
+      # Database
+      - COMFY_DATABASE_URL=postgresql://comfyui:${POSTGRES_PASSWORD:-comfypass}@postgres:5432/comfyui
+
+      # Redis
+      - COMFY_REDIS_ENABLED=true
+      - COMFY_REDIS_URL=redis://redis:6379/0
+
+      # Rate Limiting
+      - COMFY_RATE_LIMIT_ENABLED=true
+      - COMFY_RATE_LIMIT_DEFAULT=${COMFY_RATE_LIMIT_DEFAULT:-60}
+
+      # Logging
+      - COMFY_LOG_LEVEL=${COMFY_LOG_LEVEL:-INFO}
+      - COMFY_LOG_FORMAT=json
+
+      # Metrics
+      - COMFY_METRICS_ENABLED=true
+
+    volumes:
+      - ./models:/app/models
+      - ./input:/app/input
+      - ./output:/app/output
+      - ./custom_nodes:/app/custom_nodes
+      - ./user:/app/user
+      - comfyui-logs:/var/log/comfyui
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8188/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+    networks:
+      - comfyui-network
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: comfyui-postgres
+    environment:
+      - POSTGRES_DB=comfyui
+      - POSTGRES_USER=comfyui
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-comfypass}
+      - POSTGRES_INITDB_ARGS=--encoding=UTF-8
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U comfyui"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - comfyui-network
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: comfyui-redis
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-redispass}
+    volumes:
+      - redis-data:/data
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - comfyui-network
+
+  # Prometheus Monitoring
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: comfyui-prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--web.enable-lifecycle'
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    restart: unless-stopped
+    networks:
+      - comfyui-network
+
+  # Grafana Dashboard
+  grafana:
+    image: grafana/grafana:latest
+    container_name: comfyui-grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_SERVER_ROOT_URL=http://localhost:3000
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./config/grafana/provisioning:/etc/grafana/provisioning
+      - ./config/grafana/dashboards:/var/lib/grafana/dashboards
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - comfyui-network
+
+  # Nginx Reverse Proxy (Optional)
+  nginx:
+    image: nginx:alpine
+    container_name: comfyui-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./config/nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./config/nginx/ssl:/etc/nginx/ssl
+    depends_on:
+      - comfyui
+    restart: unless-stopped
+    networks:
+      - comfyui-network
+    profiles:
+      - with-nginx
+
+volumes:
+  postgres-data:
+    driver: local
+  redis-data:
+    driver: local
+  prometheus-data:
+    driver: local
+  grafana-data:
+    driver: local
+  comfyui-logs:
+    driver: local
+
+networks:
+  comfyui-network:
+    driver: bridge
